@@ -224,6 +224,11 @@ details p { padding: 0 0 20px; color: var(--cinza); }
 
 .duas.topo-alinhado { align-items: start; }
 .oferta .plano { margin-top: 0; }
+/* 11/12: venda direta, 2 planos lado a lado (o mensal em destaque) */
+.planos { display: grid; grid-template-columns: 1.08fr 1fr; gap: 20px; margin-top: 34px; align-items: start; }
+.planos .plano { max-width: none; }
+.plano.destaque { box-shadow: 0 0 0 4px var(--ouro), 0 40px 80px rgba(4, 20, 24, 0.45); }
+.planos .plano .botao.liso { width: 100%; }
 .garantias { display: grid; gap: 12px; margin-top: 28px; max-width: 30em; }
 .garantias div { padding: 16px 18px; border-radius: 20px; background: rgba(255, 255, 255, 0.08); }
 .garantias b { display: block; color: var(--ouro-claro); } .garantias span { color: #cfe6ea; }
@@ -252,6 +257,8 @@ details p { padding: 0 0 20px; color: var(--cinza); }
   .fone.inteiro .fone-tela { height: 470px; }
   .conheca .filme { order: -1; width: 220px; border-radius: 28px; }
   .oferta .duas { gap: 28px; }
+  .planos { grid-template-columns: 1fr; }
+  .planos .preco { flex-wrap: wrap; gap: 4px 10px; } .planos .preco b { font-size: 54px; white-space: nowrap; }
   .duas img.cao { order: -1; width: 210px; }
   .plano { padding: 26px 22px; }
   .preco b { font-size: 62px; }

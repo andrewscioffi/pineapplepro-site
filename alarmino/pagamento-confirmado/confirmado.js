@@ -5,7 +5,7 @@
 // O cadastro (com o nome do remédio, que é dado de saúde) NÃO fica guardado no navegador: só no Supabase.
 // Para ver a tela sem pagamento, só no computador de quem constrói: http://localhost.../pagamento-confirmado/?demo=1
 import { FUNCAO } from '../valores.js';
-import { preencher } from '../site.js?v=4';
+import { preencher } from '../site.js?v=5';
 import { conferirCadastro, MAX_HORARIOS, MAX_FAMILIA } from '../comum/cadastro.js';
 import { contar } from '../comum/funil.js?v=4';
 

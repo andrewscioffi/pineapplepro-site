@@ -2,9 +2,15 @@
 // A oferta foi fechada pelo Andrews em 24/11 ("sim quero construir"): Plano Fundador, R$ 97 pelo 1º ano, 100 vagas.
 
 // O link de pagamento da Stripe: sai do painel/criar-link-stripe-alarmino.command. Vazio = o botão avisa que abre em breve.
-export const LINK_PAGAMENTO = 'https://buy.stripe.com/6oU7sL8KegAP125c4mfUQ0a';
+export const LINK_PAGAMENTO = 'https://buy.stripe.com/6oU7sL8KegAP125c4mfUQ0a';   // o anual de fundador (R$ 97)
+
+// 11/12/2026, o Andrews: "vamos mudar pré-venda pra venda direta trazendo clientes mensais, o anual pra fundador ainda vale".
+// A assinatura mensal: sai do painel/criar-link-stripe-alarmino-mensal.command. Vazio = o botão avisa que abre em breve.
+export const LINK_MENSAL = 'https://buy.stripe.com/bJe00j8Keckz7qt9WefUQ0b';
 
 export const FUNCAO = 'https://foijkkdofcdzgohrixqm.supabase.co/functions/v1/alarmino';
+
+export const MENSAL = { preco: 'R$ 19,90', gratis_dias: 30 };   // 11/12: o 1º mês grátis; depois, R$ 19,90 por mês
 
 export const OFERTA = {
   nome: 'Plano Fundador',
