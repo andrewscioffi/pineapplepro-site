@@ -29,8 +29,8 @@ export function fbcDoEndereco(busca, agora = Date.now()) {
 const novoFbp = (agora, sorte = Math.random) => `fb.1.${agora}.${String(Math.floor(sorte() * 9e9) + 1e9)}`;
 
 /** O endereço do sinal: a página sem ? e sem #, o evento, os números, o eid (para não contar 2 vezes) e o fbp/fbc. */
-export function enderecoDoSinal(evento, { pagina, dados = {}, eid, fbp, fbc, agora = Date.now() }) {
-  const p = new URLSearchParams({ id: PIXEL_ID, ev: evento, dl: `${pagina.origin}${pagina.pathname}`, ts: String(agora) });
+export function enderecoDoSinal(evento, { pagina, dados = {}, eid, fbp, fbc, agora = Date.now(), pixel = PIXEL_ID }) {
+  const p = new URLSearchParams({ id: pixel, ev: evento, dl: `${pagina.origin}${pagina.pathname}`, ts: String(agora) });
   for (const [k, v] of Object.entries(dados)) p.set(`cd[${k}]`, String(v));
   if (eid) p.set('eid', eid);
   if (fbp) p.set('fbp', fbp);
@@ -41,25 +41,27 @@ export function enderecoDoSinal(evento, { pagina, dados = {}, eid, fbp, fbc, ago
 /**
  * O pixel de uma página. `enviar(url)` manda o sinal (no navegador: uma imagem); `g` é o armazenamento do acesso.js.
  * Sem armazenamento (aba anônima, bloqueado), não manda nada: sem lembrar a escolha, não dá para saber se pode.
+ * `pixel` e `chaves` (15/12): o cardápio do Bocalli usa outro pixel e guarda a escolha à parte; o site fica com os de sempre.
  */
-export function criarPixel({ g, pagina, enviar, agora = Date.now }) {
-  const escolha = () => { const e = g.ler(K_ESCOLHA); return e === 'sim' || e === 'nao' ? e : null; };
+export function criarPixel({ g, pagina, enviar, agora = Date.now, pixel = PIXEL_ID, chaves = {} }) {
+  const K = { escolha: K_ESCOLHA, fbp: K_FBP, fbc: K_FBC, ...chaves };
+  const escolha = () => { const e = g.ler(K.escolha); return e === 'sim' || e === 'nao' ? e : null; };
   const pode = () => escolha() === 'sim';
   function ids() {
-    let fbp = g.ler(K_FBP);
-    if (!fbp) { fbp = novoFbp(agora()); if (!g.por(K_FBP, fbp)) return null; }
+    let fbp = g.ler(K.fbp);
+    if (!fbp) { fbp = novoFbp(agora()); if (!g.por(K.fbp, fbp)) return null; }
     // o fbc guarda a hora em que a pessoa chegou do anúncio; o mesmo fbclid na barra mais tarde não muda essa hora
-    const guardado = g.ler(K_FBC);
+    const guardado = g.ler(K.fbc);
     const doLink = fbcDoEndereco(pagina.search, agora());
     const mesmo = doLink && guardado && guardado.split('.').slice(3).join('.') === doLink.split('.').slice(3).join('.');
-    if (doLink && !mesmo) { g.por(K_FBC, doLink); return { fbp, fbc: doLink }; }
+    if (doLink && !mesmo) { g.por(K.fbc, doLink); return { fbp, fbc: doLink }; }
     return { fbp, fbc: guardado };
   }
   function sinal(evento, dados, eid) {
     if (!pode()) return false;
     const i = ids();
     if (!i) return false;
-    enviar(enderecoDoSinal(evento, { pagina, dados, eid, ...i, agora: agora() }));
+    enviar(enderecoDoSinal(evento, { pagina, dados, eid, ...i, agora: agora(), pixel }));
     return true;
   }
   function compra(codigo, centavos) {
@@ -70,7 +72,7 @@ export function criarPixel({ g, pagina, enviar, agora = Date.now }) {
     g.por(K_COMPRAS, [...feitas, codigo].slice(-20).join(','));
     return true;
   }
-  return { escolha, escolher: (e) => g.por(K_ESCOLHA, e === 'sim' ? 'sim' : 'nao'), sinal, compra };
+  return { escolha, escolher: (e) => g.por(K.escolha, e === 'sim' ? 'sim' : 'nao'), sinal, compra };
 }
 
 /** O aviso do rodapé. `base` é o caminho até a raiz do site (ex.: "../"). */
