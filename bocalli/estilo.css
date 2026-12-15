@@ -1,0 +1,120 @@
+/* Bocalli · identidade "assinatura em vinho" (04/11/2026): Italianno + Cormorant Garamond */
+:root {
+  --vinho: #4A1C24;
+  --vinho-2: #5e2630;
+  --champanhe: #EFE4D2;
+  --creme: #f8f3ea;
+  --ouro: #B8956A;
+  --tinta: #2b1418;
+  --suave: #7a6a62;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--creme); color: var(--tinta);
+  font-family: 'Cormorant Garamond', Georgia, serif; font-size: 19px; line-height: 1.4;
+}
+main { max-width: 560px; margin: 0 auto; padding: 0 14px 40px; }
+
+.topo { background: var(--vinho); color: var(--champanhe); text-align: center; padding: 22px 16px 14px; }
+.logo { width: 190px; height: auto; display: block; margin: 0 auto; }
+.assina { margin: 6px 0 0; letter-spacing: .28em; text-transform: uppercase; font-size: 12px; color: var(--ouro); }
+
+.vitrine { margin: 0 -14px; position: relative; }
+.fotos { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.fotos::-webkit-scrollbar { display: none; }
+.fotos img { flex: 0 0 100%; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; scroll-snap-align: center; }
+.pontos { position: absolute; bottom: 10px; left: 0; right: 0; display: flex; justify-content: center; gap: 7px; }
+.pontos i { width: 7px; height: 7px; border-radius: 50%; background: rgba(239, 228, 210, .55); }
+.pontos i.on { background: var(--champanhe); }
+
+.cartao { background: #fff; border: 1px solid #eadfcd; border-radius: 14px; padding: 18px 16px; margin-top: 14px; }
+h1 { margin: 0; text-align: center; font-weight: 500; line-height: 1; }
+h1 .cursiva { display: block; font-family: 'Italianno', cursive; font-size: 58px; color: var(--vinho); font-weight: 400; }
+h1 small { display: block; letter-spacing: .3em; text-transform: uppercase; font-size: 13px; color: var(--ouro); margin-top: 4px; }
+h2 { font-size: 23px; margin: 0 0 8px; color: var(--vinho); font-weight: 600; }
+h3 { font-size: 14px; letter-spacing: .2em; text-transform: uppercase; color: var(--ouro); margin: 14px 0 4px; font-weight: 600; }
+.selos { list-style: none; padding: 0; margin: 14px 0 6px; display: grid; gap: 6px; text-align: center; }
+.selos li { font-size: 17px; }
+.selos li::before { content: '✦ '; color: var(--ouro); }
+.preco-base { text-align: center; margin: 10px 0 0; font-size: 20px; color: var(--suave); }
+.preco-base strong { font-size: 34px; color: var(--vinho); }
+.dica { margin: 0 0 4px; font-size: 16px; color: var(--suave); }
+
+.item, .adicional { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid #f1e9dc; }
+.item .nome { display: inline-block; }
+.item .nome::first-letter { text-transform: uppercase; }
+.item s { color: var(--suave); }
+.trocar select {
+  font: inherit; font-size: 15px; color: var(--vinho); background: var(--creme);
+  border: 1px solid var(--ouro); border-radius: 20px; padding: 5px 10px; max-width: 168px;
+}
+.trocar select:disabled { opacity: .4; }
+.contador { text-align: right; margin: 8px 0 0; font-size: 15px; color: var(--suave); }
+.contador.cheio { color: var(--vinho); font-weight: 600; }
+
+.adicional .nome { flex: 1; font-size: 17px; }
+.adicional .valor { font-size: 15px; color: var(--suave); white-space: nowrap; }
+.adicional.on .nome { color: var(--vinho); font-weight: 600; }
+.qtd { display: flex; align-items: center; gap: 6px; }
+.qtd button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--ouro); background: #fff; color: var(--vinho); font-size: 20px; line-height: 1; cursor: pointer; }
+.qtd output { min-width: 14px; text-align: center; }
+
+.datas { display: grid; gap: 8px; }
+.datas button {
+  font: inherit; font-size: 17px; text-align: left; padding: 12px 14px; border-radius: 10px;
+  border: 1px solid #e2d4bd; background: var(--creme); color: var(--tinta); cursor: pointer;
+}
+.datas button[aria-checked="true"] { background: var(--vinho); color: var(--champanhe); border-color: var(--vinho); }
+
+label { display: block; margin: 10px 0 0; font-size: 16px; color: var(--suave); }
+input, select#cidade, textarea {
+  display: block; width: 100%; margin-top: 4px; font: inherit; font-size: 18px; color: var(--tinta);
+  padding: 10px 12px; border: 1px solid #e2d4bd; border-radius: 10px; background: #fff;
+}
+.opc { font-size: 14px; }
+.lgpd { font-size: 14px; color: var(--suave); margin: 10px 0 0; }
+
+.resumo #linhas div { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; }
+.resumo #linhas .sub { font-size: 16px; color: var(--suave); }
+.total { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--ouro); margin: 10px 0 0; padding-top: 10px; font-size: 20px; }
+.total strong { font-size: 30px; color: var(--vinho); }
+.pix { background: var(--creme); border-radius: 10px; padding: 10px 12px; margin-top: 12px; }
+.pix p { margin: 0 0 6px; font-size: 16px; }
+.chave { display: flex; gap: 8px; align-items: center; }
+.chave code { flex: 1; font-size: 15px; word-break: break-all; }
+.chave button, .enviar {
+  font: inherit; cursor: pointer; border: 0; border-radius: 30px; background: var(--vinho); color: var(--champanhe);
+}
+.chave button { padding: 6px 14px; font-size: 15px; }
+.pix-nome { font-size: 14px; color: var(--suave); }
+.pagamento, .aviso { font-size: 16px; margin: 12px 0 0; }
+.aviso { color: var(--vinho); }
+.falta { color: #a3242f; font-size: 16px; min-height: 1em; margin: 10px 0 0; }
+.enviar { display: block; width: 100%; padding: 15px; font-size: 20px; font-weight: 600; margin-top: 10px; letter-spacing: .02em; }
+.enviar.secundario { background: #fff; color: var(--vinho); border: 1px solid var(--vinho); }
+.copiado { text-align: center; color: var(--vinho); font-size: 16px; }
+
+.rodape { text-align: center; font-size: 14px; color: var(--suave); padding: 10px 16px 30px; }
+.rodape p { margin: 4px 0; }
+.rodape a { color: var(--ouro); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+[hidden] { display: none !important; }
+.resumo #linhas span:last-child { white-space: nowrap; text-align: right; }
+input[type="date"] { min-height: 48px; }
+.nota-data { font-size: 16px; color: var(--vinho); margin: 8px 0 0; min-height: 1em; }
+/* 15/12: as datas de festa em destaque */
+.festas { background: var(--vinho); border-radius: 12px; padding: 14px 12px 12px; margin: 4px 0 14px; }
+.festas-titulo { margin: 0 0 10px; text-align: center; font-family: 'Italianno', cursive; font-size: 34px; line-height: 1; color: var(--champanhe); }
+.datas-rapidas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.datas-rapidas button {
+  font: inherit; cursor: pointer; border-radius: 10px; padding: 10px 6px; text-align: center;
+  background: transparent; color: var(--champanhe); border: 1px solid var(--ouro); display: grid; gap: 2px;
+}
+.datas-rapidas strong { font-size: 24px; line-height: 1; }
+.datas-rapidas span { font-size: 16px; letter-spacing: .08em; text-transform: uppercase; color: var(--ouro); }
+.datas-rapidas small { font-size: 14px; opacity: .85; }
+.datas-rapidas button[aria-pressed="true"] { background: var(--champanhe); color: var(--vinho); border-color: var(--champanhe); }
+.datas-rapidas button[aria-pressed="true"] span { color: var(--vinho); }
+.texto-adicional { display: block; margin: 0 0 6px; padding: 8px 0 10px; border-bottom: 1px solid #f1e9dc; font-size: 15px; color: var(--vinho); }
+.texto-adicional textarea { margin-top: 6px; }

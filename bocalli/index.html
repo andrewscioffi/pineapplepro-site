@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://www.facebook.com; media-src 'self' blob:; connect-src 'self' https://foijkkdofcdzgohrixqm.supabase.co; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tábua de Frios Bocalli</title>
+<meta name="description" content="Tábua de frios para o Natal, o Ano-Novo ou o dia que você quiser: 3 queijos, 3 embutidos, castanhas, frutas e geleias. Serve de 8 a 10 pessoas, com entrega grátis em Maringá e Sarandi.">
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Tábua de Frios Bocalli">
+<meta property="og:description" content="Tábua de frios para o Natal, o Ano-Novo ou o dia que você quiser: 3 queijos, 3 embutidos, castanhas, frutas e geleias. Serve de 8 a 10 pessoas, com entrega grátis em Maringá e Sarandi.">
+<meta property="og:url" content="https://pineapplepro.com.br/bocalli/">
+<meta property="og:image" content="https://pineapplepro.com.br/bocalli/tabua-1.jpg">
+<meta name="theme-color" content="#4A1C24">
+<link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,500&family=Italianno&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="topo">
+  <img class="logo" src="logo.png" alt="Bocalli" width="260" height="119">
+  <p class="assina">Gastronomia para celebrar</p>
+</header>
+
+<main>
+  <section class="vitrine" aria-label="Fotos da tábua">
+    <div class="fotos" id="fotos">
+      <img src="tabua-1.jpg" alt="A tábua de frios vista de cima" width="1350" height="1800">
+      <img src="tabua-2.jpg" alt="A tábua de frios de perto" width="1350" height="1800" loading="lazy">
+      <img src="tabua-3.jpg" alt="A tábua de frios na mesa" width="1350" height="1800" loading="lazy">
+    </div>
+    <div class="pontos" id="pontos" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
+  </section>
+
+  <section class="cartao">
+    <h1><span class="cursiva">Tábua de Frios</span><small>Natal, Ano-Novo ou o dia que você quiser</small></h1>
+    <ul class="selos">
+      <li>Serve de 8 a 10 pessoas</li>
+      <li>Entrega grátis em Maringá e Sarandi</li>
+      <li>A tábua de madeira é sua</li>
+    </ul>
+    <p class="preco-base"><strong id="preco-base"></strong></p>
+  </section>
+
+  <section class="cartao">
+    <h2>O que vem na sua tábua</h2>
+    <p class="dica">Quer trocar algum item? Toque em <b>trocar</b>. Até <b id="max-trocas">3</b> trocas por tábua.</p>
+    <div id="grupos"></div>
+    <p class="contador" id="contador">0 de 3 trocas</p>
+  </section>
+
+  <section class="cartao">
+    <h2>Quer somar?</h2>
+    <div id="adicionais"></div>
+  </section>
+
+  <section class="cartao">
+    <h2>A data da entrega</h2>
+    <div class="festas" id="bloco-festas">
+      <p class="festas-titulo">Natal e Ano-Novo</p>
+      <div class="datas-rapidas" id="datas-rapidas"></div>
+    </div>
+    <p class="dica">Ou qualquer outro dia, com <b>48 horas</b> de antecedência:</p>
+    <label>Dia da entrega<input type="date" id="data" required></label>
+    <p class="nota-data" id="nota-data" role="status"></p>
+  </section>
+
+  <section class="cartao">
+    <h2>Para quem entregar</h2>
+    <label>Seu nome<input id="nome" autocomplete="name" maxlength="60" placeholder="Como te chamo"></label>
+    <label>Endereço de entrega<input id="endereco" autocomplete="street-address" maxlength="140" placeholder="Rua, número, bairro"></label>
+    <label>Cidade
+      <select id="cidade"><option>Maringá</option><option>Sarandi</option></select>
+    </label>
+    <label>Algum recado? <span class="opc">(opcional)</span><textarea id="recado" maxlength="200" rows="2" placeholder="Ex.: interfone 12, deixar com a portaria"></textarea></label>
+    <p class="lgpd">Seus dados não ficam guardados nesta página: vão só na mensagem do pedido.</p>
+  </section>
+
+  <section class="cartao resumo">
+    <h2>O seu pedido</h2>
+    <div id="linhas"></div>
+    <p class="total">Total <strong id="total"></strong></p>
+
+    <div class="pix" id="bloco-pix" hidden>
+      <p>Pague pelo <b>Pix</b> e mande o comprovante no WhatsApp:</p>
+      <div class="chave"><code id="pix-chave"></code><button type="button" id="copiar-pix">copiar</button></div>
+      <p class="pix-nome" id="pix-nome"></p>
+    </div>
+    <p class="pagamento" id="sem-pix">Pagamento: <b>Pix</b> ou <b>link do cartão</b>, que eu te mando na conversa.</p>
+    <p class="aviso">A reserva só fica garantida depois do pagamento. Poucas unidades por data.</p>
+
+    <p class="falta" id="falta" role="status"></p>
+    <button type="button" class="enviar" id="enviar">Enviar pedido pelo WhatsApp</button>
+  </section>
+</main>
+
+<footer class="rodape">
+  <p>Bocalli · Gastronomia para celebrar · @bocalli_eventos</p>
+  <p class="pine">cardápio digital por <a href="https://pineapplepro.com.br/">Pineapple Pro</a></p>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
