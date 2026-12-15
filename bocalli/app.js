@@ -3,6 +3,11 @@
 // A data: qualquer dia, com 48 horas de antecedência (15/12, o Andrews: hoje 15 → do dia 17 em diante).
 import { TABUA } from './dados.js';
 import { CONFIG } from './config.js';
+import { ligarMedicao } from './medir.js';
+
+// o pixel (15/12): entrada, tempo, chegou ao total, mexeu na tábua e mandou o pedido; só com o "Pode medir" (medir.js)
+const medicao = ligarMedicao(document, window, CONFIG.pixel_id);
+const mexeu = () => medicao.carrinho(total());
 
 const $ = (id) => document.getElementById(id);
 const brl = (v) => 'R$ ' + v.toFixed(2).replace('.', ',');
@@ -42,6 +47,7 @@ function desenharGrupos() {
           ? esc(it.nome)
           : `<s>${esc(it.nome)}</s> → <b>${esc(estado.trocas[it.nome].nome)}</b>`;
         atualizar();
+        mexeu();
       });
       bloco.append(linha);
     });
@@ -74,6 +80,7 @@ function desenharAdicionais() {
       if (q) estado.adicionais[i] = q; else delete estado.adicionais[i];
       saida.textContent = q;
       linha.classList.toggle('on', q > 0);
+      if (d > 0) mexeu();
       if (caixaTexto) {
         caixaTexto.hidden = q === 0;
         if (q > 0) caixaTexto.querySelector('textarea').focus();
@@ -149,6 +156,7 @@ function ligarData() {
       $('nota-data').textContent = estado.data.rotulo;
     }
     atualizar();
+    if (estado.data) mexeu();
   });
 }
 
@@ -184,6 +192,9 @@ function atualizar() {
   $('total').textContent = brl(total());
   $('falta').textContent = '';
 }
+
+/** Quantos itens vão no pedido: a tábua e cada adicional. */
+const itens = () => 1 + Object.values(estado.adicionais).reduce((s, q) => s + q, 0);
 
 function falta() {
   if (!estado.data) return 'Escolha a data da entrega (com 48 horas de antecedência).';
@@ -234,6 +245,7 @@ export const linkDoWhatsApp = (numero, texto) => `https://wa.me/${numero}?text=$
 function enviar() {
   const f = falta();
   if (f) { $('falta').textContent = f; return; }
+  medicao.checkout(total(), itens());
   const link = linkDoWhatsApp(CONFIG.whatsapp, mensagem());
   if (!window.open(link, '_blank', 'noopener')) location.href = link;
 }
@@ -252,6 +264,14 @@ function ligarPagamento() {
   $('enviar').addEventListener('click', enviar);
 }
 
+/** Chegou ao total do pedido (o fim da página): o sinal sai quando o resumo aparece na tela. */
+function ligarFimDaPagina() {
+  if (!medicao.ativo || !('IntersectionObserver' in window)) return;
+  new IntersectionObserver((vistos) => {
+    if (vistos.some((v) => v.isIntersecting)) medicao.fim(total());
+  }, { threshold: 0.6 }).observe($('total'));
+}
+
 function ligarFotos() {
   const fotos = $('fotos');
   const pontos = [...$('pontos').children];
@@ -268,5 +288,6 @@ desenharAdicionais();
 ligarData();
 ligarPagamento();
 ligarFotos();
+ligarFimDaPagina();
 $('cidade').addEventListener('change', atualizar);
 atualizar();
