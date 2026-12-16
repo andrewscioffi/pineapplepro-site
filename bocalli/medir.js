@@ -61,6 +61,43 @@ export function criarMedicao({ pixelId, g, pagina, enviar, agora = Date.now }) {
   };
 }
 
+// A CONTAGEM PRÓPRIA (16/12/2026, o Andrews: "Pode pôr"): para ver as visitas sem depender da Meta.
+// Cada passo soma 1 no Supabase (Edge Function `cardapio`, supabase/migracao-019-cardapio-contagem.sql), sem identificar ninguém:
+// vai só a loja, o passo e a origem (bio, story, direct, anuncio, outro). Nada de cookie, nome, aparelho ou o pedido.
+// Não depende do "Pode medir": é só uma conta (como a do site do Alarmino). Cada passo 1 vez por página; a visita, 1 vez por aba.
+export const FUNCAO_CONTAGEM = 'https://foijkkdofcdzgohrixqm.supabase.co/functions/v1/cardapio';
+export const PASSOS = ['visita', 'ficou_15s', 'chegou_total', 'montou', 'pediu'];
+
+/** A contagem do cardápio. `aba` guarda só a marca "esta aba já contou a visita"; o teste no Mac (localhost) não conta. */
+export function criarContagem({ loja, aba, pagina, enviar }) {
+  const feitos = new Set();
+  const local = ['localhost', '127.0.0.1', ''].includes(pagina?.hostname ?? '');
+  const origem = origemDaVisita(pagina?.search);
+  return {
+    contar(evento) {
+      if (!PASSOS.includes(evento) || feitos.has(evento)) return false;
+      feitos.add(evento);
+      if (evento === 'visita') {
+        const chave = `${loja}:visita-contada`;
+        if (aba.ler(chave)) return false;
+        aba.por(chave, '1');
+      }
+      if (local) return false;
+      try { enviar(FUNCAO_CONTAGEM, JSON.stringify({ acao: 'evento', loja, evento, origem })); } catch { /* sem contagem */ }
+      return true;
+    },
+  };
+}
+
+/** A guarda da aba (sessionStorage): some quando a aba fecha. */
+function guardaDaAba(janela) {
+  const ss = () => { try { return janela.sessionStorage ?? null; } catch { return null; } };
+  return {
+    ler: (k) => { try { return ss()?.getItem(k) ?? null; } catch { return null; } },
+    por: (k, v) => { try { ss()?.setItem(k, v); return true; } catch { return false; } },
+  };
+}
+
 /** O aviso do cardápio, no rodapé, com as cores do Bocalli. */
 export function avisoHtml() {
   return `<div class="aviso-medir" role="dialog" aria-live="polite" aria-label="Medição dos anúncios">
@@ -69,22 +106,35 @@ export function avisoHtml() {
 </div>`;
 }
 
-/** Liga a medição na página: o aviso (se ainda não escolheu), a entrada e o relógio do tempo na tela. */
-export function ligarMedicao(doc, janela, pixelId) {
+/** Liga a medição na página: a contagem própria (sempre) e o pixel (só com o "Pode medir"):
+ * o aviso (se ainda não escolheu), a entrada e o relógio do tempo na tela. */
+export function ligarMedicao(doc, janela, pixelId, loja = 'bocalli') {
   const g = guarda(janela);
+  const c = criarContagem({ loja, aba: guardaDaAba(janela), pagina: janela.location,
+    // text/plain: o navegador não pergunta antes à função; keepalive manda mesmo saindo da página (o "pediu" abre o WhatsApp)
+    enviar: (url, corpo) => { janela.fetch?.(url, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: corpo })?.catch?.(() => {}); } });
   const m = criarMedicao({ pixelId, g, pagina: janela.location,
     enviar: (u) => { const img = new janela.Image(1, 1); img.referrerPolicy = 'no-referrer'; img.src = u; } });
-  if (!m.ativo) return m;
+  const tudo = {
+    ativo: m.ativo,
+    entrada: () => { c.contar('visita'); return m.entrada(); },
+    tempo: (s) => { if (s >= 15) c.contar('ficou_15s'); return m.tempo(s); },
+    fim: (v) => { c.contar('chegou_total'); return m.fim(v); },
+    carrinho: (v) => { c.contar('montou'); return m.carrinho(v); },
+    checkout: (v, itens) => { c.contar('pediu'); return m.checkout(v, itens); },
+  };
+  c.contar('visita');
   // o tempo só conta com a página na tela; o marco que passou antes do "Pode medir" sai quando a pessoa deixar
   let segundos = 0;
   const relogio = janela.setInterval(() => {
     if (doc.visibilityState === 'hidden') return;
     segundos += 1;
-    TEMPOS.filter((t) => t <= segundos).forEach((t) => m.tempo(t));
+    TEMPOS.filter((t) => t <= segundos).forEach((t) => tudo.tempo(t));
     if (segundos >= TEMPOS[TEMPOS.length - 1] + 30) janela.clearInterval(relogio);
   }, 1000);
-  if (m.escolha()) { m.entrada(); return m; }
-  if (!g.por('bocalli:teste', '1')) return m; // sem armazenamento: nem pergunta
+  if (!m.ativo) return tudo;
+  if (m.escolha()) { m.entrada(); return tudo; }
+  if (!g.por('bocalli:teste', '1')) return tudo; // sem armazenamento: nem pergunta
   g.tirar('bocalli:teste');
   const caixa = doc.createElement('div');
   caixa.innerHTML = avisoHtml();
@@ -97,5 +147,5 @@ export function ligarMedicao(doc, janela, pixelId) {
     m.entrada();
   });
   doc.body.append(aviso);
-  return m;
+  return tudo;
 }

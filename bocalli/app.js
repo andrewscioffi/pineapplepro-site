@@ -6,6 +6,7 @@ import { CONFIG } from './config.js';
 import { ligarMedicao } from './medir.js';
 
 // o pixel (15/12): entrada, tempo, chegou ao total, mexeu na tábua e mandou o pedido; só com o "Pode medir" (medir.js)
+// e a contagem própria (16/12): os mesmos passos, sem nome, somados no Supabase, com ou sem o "Pode medir"
 const medicao = ligarMedicao(document, window, CONFIG.pixel_id);
 const mexeu = () => medicao.carrinho(total());
 
@@ -266,7 +267,7 @@ function ligarPagamento() {
 
 /** Chegou ao total do pedido (o fim da página): o sinal sai quando o resumo aparece na tela. */
 function ligarFimDaPagina() {
-  if (!medicao.ativo || !('IntersectionObserver' in window)) return;
+  if (!('IntersectionObserver' in window)) return;   // 16/12: o "chegou ao total" conta mesmo sem o pixel (a contagem própria)
   new IntersectionObserver((vistos) => {
     if (vistos.some((v) => v.isIntersecting)) medicao.fim(total());
   }, { threshold: 0.6 }).observe($('total'));
