@@ -70,6 +70,8 @@ const estado = {
   // (12/11) o acesso de quem comprou: { token, fichas } ou null; a versão da cozinha salva no Supabase
   acesso: null,
   versao: 0,
+  // (21/12) a última cozinha da pessoa nesta tela: ver um exemplo e voltar não depende do armazenamento do navegador
+  minha: null,
 };
 
 // ---------- a cozinha ----------
@@ -120,11 +122,15 @@ function arrumar(d) {
   return d;
 }
 
-/** A cozinha da pessoa: a que veio do Supabase, a deste navegador ou uma vazia. */
+/** A cozinha da pessoa do jeito da tela (arrumada); sem nenhuma, a vazia (arrumada também: abrir não conta como mudança). */
+function naTela(base) {
+  if (!base) return arrumar(VAZIA());
+  try { return arrumar({ ...VAZIA(), ...copia(base), exemplo: false }); } catch { return arrumar(VAZIA()); }
+}
+
+/** A cozinha da pessoa: a que veio do Supabase, a última desta tela, a deste navegador (da conta aberta) ou uma vazia. */
 function dadosDaMinha(daNuvem = null) {
-  const base = daNuvem ?? A.cozinhaLocal()?.dados ?? null;
-  if (!base) return VAZIA();
-  try { return arrumar({ ...VAZIA(), ...copia(base), exemplo: false }); } catch { return VAZIA(); }
+  return naTela(daNuvem ?? estado.minha ?? A.cozinhaLocalDe(estado.acesso?.token ?? null)?.dados ?? null);
 }
 
 function usarCozinha(id, daNuvem = null) {
@@ -214,7 +220,12 @@ function atualizar(so = null, { refazer = true } = {}) {
     if (antes) trocarConteudo(el, html); else el.innerHTML = html;
   }
   desenharPlano();
-  if (estado.cozinha === 'minha') salvador.agendar(estado.dados);
+  if (estado.cozinha === 'minha') {
+    const d = dadosParaSalvar();
+    estado.minha = d;
+    // (21/12) o salvador só grava o que mudou desde o último salvo
+    salvador.agendar(d);
+  }
 }
 
 function chaveDoFoco(el) {
@@ -722,6 +733,11 @@ function tirarItem(lista, i) {
   const d = estado.dados;
   const item = d[lista][i];
   if (!item) return;
+  // (21/12, auditoria) o "desfazer" volta a cozinha de antes, como tirar uma linha (antes apagava na hora, sem volta)
+  const antes = copia(estado.dados);
+  const nome = item.nome || 'O item';
+  const simulava = estado.simula.get(item.id);
+  const comprado = estado.comprados.get(item.id);
   // as linhas que usavam o item guardam o nome dele: o aviso diz qual saiu
   for (const l of todasAsLinhas(d)) if (l.usa === item.id) l.nome = item.nome;
   d[lista].splice(i, 1);
@@ -729,15 +745,25 @@ function tirarItem(lista, i) {
   estado.simula.delete(item.id);
   estado.comprados.delete(item.id);
   desenhar();
+  avisar(`${nome} saiu.`, () => {
+    estado.dados = arrumar(antes);
+    if (simulava) estado.simula.set(item.id, simulava);
+    if (comprado) estado.comprados.set(item.id, comprado);
+    desenhar({ focar: '' });
+  });
 }
 
 function tirarProduto(id) {
   const d = estado.dados;
+  // (21/12, auditoria) o "desfazer" volta a cozinha de antes
+  const antes = copia(estado.dados);
+  const nome = [...d.cardapio, ...d.adicionais].find((p) => p.id === id)?.nome || 'O produto';
   d.cardapio = d.cardapio.filter((p) => p.id !== id);
   d.adicionais = d.adicionais.filter((p) => p.id !== id);
   d.plano = d.plano.filter((e) => e.produto !== id && e.adicional !== id && !(e.meio ?? []).includes(id));
   arrumar(d);
   irPara('#cardapio');
+  avisar(`${nome} saiu.`, () => { estado.dados = arrumar(antes); desenhar({ focar: '' }); });
 }
 
 async function copiarLista() {
@@ -1149,26 +1175,43 @@ function ligar() {
 
 // ---------- (12/11) o acesso, o salvar, a oferta e o guia ----------
 
+// 21/12 (auditoria): o que se salva é a cozinha sem a simulação ("e se o preço mudar?" é só simulação: o preço não muda)
+const dadosParaSalvar = () => A.semSimulacao(estado.dados, estado.simula, estado.simulaAprov);
+
 const TEXTO_SALVO = { salvando: 'Salvando…', salvo: 'Salvo ✓', 'so-aqui': 'Salvo neste aparelho', erro: 'Salvo só neste aparelho (sem internet?)' };
+// (21/12) quando outra tela salvou depois que esta abriu
+const PERGUNTA_OUTRO_APARELHO = 'A sua cozinha foi mudada em outro aparelho depois que você abriu esta tela.\n\nOK: pegar a de lá.\nCancelar: ficar com a desta tela.';
 const salvador = A.criarSalvador({
   aoMudar: (q) => { for (const el of $$('[data-salvo]')) { el.textContent = TEXTO_SALVO[q] ?? ''; el.dataset.q = q; } },
   gravar: async (dados) => {
-    A.guardarCozinhaLocal(dados, estado.versao);
-    if (!estado.acesso || estado.acesso.semRede) return estado.acesso ? 'erro' : 'so-aqui';
-    let r = await A.salvarNaNuvem(estado.acesso.token, dados, estado.versao);
-    if (!r.ok && r.porque === 'versao') {
-      // outra aba (ou aparelho) salvou antes: vale a última mudança, a desta tela
-      const c = await A.carregar(estado.acesso.token);
-      if (c.ok) { estado.versao = c.versao ?? 0; r = await A.salvarNaNuvem(estado.acesso.token, dados, estado.versao); }
+    A.guardarCozinhaLocal(dados, estado.versao, undefined, estado.acesso?.token ?? null);
+    if (!estado.acesso) return 'so-aqui';
+    // (21/12, auditoria) abriu sem a função: confere de novo e sobe quando a rede volta; a versão mudou: pergunta qual cozinha fica
+    const conta = { token: estado.acesso.token, versao: estado.versao, semRede: !!estado.acesso.semRede, fichas: estado.acesso.fichas };
+    const r = await A.salvarCozinha(conta, dados, { perguntar: () => window.confirm(PERGUNTA_OUTRO_APARELHO) });
+    if (estado.acesso?.token !== conta.token) return 'erro';
+    estado.versao = conta.versao;
+    if (estado.acesso.semRede && !conta.semRede) {
+      estado.acesso = { token: conta.token, fichas: conta.fichas };
+      A.guardarFichas(conta.fichas, conta.token);
+      desenharPlano();
     }
-    if (!r.ok) return 'erro';
-    estado.versao = r.versao;
-    A.guardarCozinhaLocal(dados, estado.versao);
+    if (r?.daLa) {
+      // ficou a cozinha do outro aparelho: ela entra na tela e no navegador, e nada se grava por cima
+      estado.versao = r.versao;
+      A.guardarCozinhaLocal(r.daLa, r.versao, undefined, conta.token);
+      estado.minha = r.daLa;
+      salvador.jaSalvo(naTela(r.daLa));
+      if (estado.cozinha === 'minha') { usarCozinha('minha', r.daLa); desenhar(); }
+      return 'salvo';
+    }
+    if (r !== 'salvo') return 'erro';
+    A.guardarCozinhaLocal(dados, estado.versao, undefined, conta.token);
     return 'salvo';
   },
 });
 // salvar antes de fechar a aba
-window.addEventListener('pagehide', () => { if (estado.cozinha === 'minha') A.guardarCozinhaLocal(estado.dados, estado.versao); });
+window.addEventListener('pagehide', () => { if (estado.cozinha === 'minha') A.guardarCozinhaLocal(dadosParaSalvar(), estado.versao, undefined, estado.acesso?.token ?? null); });
 
 /** O resumo do plano no menu: quantas fichas a pessoa tem e usa, o link de acesso e o "mais 10". */
 let planoAntes = '';
@@ -1204,14 +1247,17 @@ function ofertar(motivo) {
       ? [`As ${estado.acesso.fichas} fichas do seu plano estão em uso`, 'Mais 10 fichas, na hora, sem perder nada do que você já fez.']
       : [`As ${A.FICHAS_GRATIS} fichas grátis estão em uso`, 'Com o pacote você fica com 8 fichas, a conta completa e o preço certo pra cobrar. Pagou, libera aqui na hora, e a sua cozinha continua do jeito que está.'],
   };
-  const [titulo, texto] = textos[motivo] ?? textos.limite;
+  // (21/12, auditoria) sem resposta da função, o número de fichas pode estar velho: nada de cobrar de novo, só pedir para tentar já já
+  const semRede = tem && estado.acesso.semRede && motivo === 'limite';
+  const [titulo, texto] = semRede ? ['Sem conexão agora', 'Não deu para conferir as fichas do seu plano. Confira a internet e tente de novo.'] : textos[motivo] ?? textos.limite;
   $('[data-oferta-titulo]').textContent = titulo;
   $('[data-oferta-texto]').textContent = texto;
   const a = $('[data-oferta-comprar]');
   a.href = compra.link;
   a.textContent = compra.texto;
+  a.hidden = semRede;
   $('[data-oferta-direct]').hidden = tem;
-  A.guardarCozinhaLocal(estado.dados, estado.versao);
+  A.guardarCozinhaLocal(dadosParaSalvar(), estado.versao, undefined, estado.acesso?.token ?? null);
   caixa.showModal();
 }
 
@@ -1255,22 +1301,42 @@ function guiaExemplo() {
 
 async function comecar() {
   for (const s of $$('[data-trocar-cozinha]')) s.innerHTML = opcoesCozinha();
+  // (21/12, auditoria) o link que veio na barra: cortado ou de um acesso que não existe ganha um aviso (antes abria o exemplo calado)
+  const veio = new URLSearchParams(location.search).get('acesso');
+  let linkRuim = veio !== null && !A.tokenValido(veio);
   // quem comprou: as fichas dele e a cozinha salva no Supabase
   const token = A.lerAcesso(window);
   let daNuvem = null;
+  let jaSalva; // (21/12) a cozinha que já está na nuvem, quando fica a cópia deste navegador (ela sobe se for diferente)
   if (token) {
     const r = await A.carregar(token);
     if (r.ok) {
       estado.acesso = { token, fichas: r.fichas };
       estado.versao = r.versao ?? 0;
-      daNuvem = r.dados ?? null;
-      // a deste navegador é mais nova que a da nuvem (salvou sem internet): fica a daqui
-      const local = A.cozinhaLocal();
-      if (local && (local.versao ?? 0) >= estado.versao && local.quando > Date.parse(r.atualizado_em ?? 0)) daNuvem = local.dados;
-    } else if (r.porque === 'acesso') A.esquecerAcesso();
-    else estado.acesso = { token, fichas: A.cozinhaLocal()?.dados ? Math.max(A.fichasUsadas(A.cozinhaLocal().dados), 8) : 8, semRede: true };
+      A.guardarFichas(r.fichas, token);
+      // (21/12) a cópia deste navegador só vale para a conta dela, é a mais nova (salvou sem internet) ou é a grátis entrando
+      // numa conta ainda vazia; uma cozinha vazia nunca apaga uma com conteúdo
+      const abre = A.cozinhaAoAbrir(token, r);
+      daNuvem = abre.dados;
+      if (abre.daqui) jaSalva = r.dados ?? null;
+    } else if (r.porque === 'acesso') {
+      A.esquecerAcesso();
+      linkRuim = true;
+    } else {
+      // (21/12) a função não respondeu: abre a cópia daqui (a desta conta, ou a grátis), com a versão e as fichas guardadas
+      const local = A.cozinhaLocalDe(token) ?? A.cozinhaLocalDe(null);
+      estado.acesso = { token, fichas: Math.max(A.fichasGuardadas(token) ?? 8, A.fichasUsadas(local?.dados)), semRede: true };
+      estado.versao = local?.versao ?? 0;
+      daNuvem = local?.dados ?? null;
+    }
   }
-  usarCozinha(estado.acesso || A.cozinhaLocal() ? 'minha' : 'pizzaria', daNuvem);
+  usarCozinha(estado.acesso || A.cozinhaLocalDe(null) ? 'minha' : 'pizzaria', daNuvem);
+  // (21/12) abrir não salva nada na nuvem: o que está na tela já está salvo (antes, abrir e trocar de passo gravavam por cima).
+  // A cópia deste navegador fica em dia com o que abriu, para abrir igual se a função não responder da próxima vez
+  if (estado.cozinha === 'minha') {
+    salvador.jaSalvo(jaSalva === undefined ? dadosParaSalvar() : jaSalva && naTela(jaSalva));
+    if (estado.acesso && !estado.acesso.semRede) A.guardarCozinhaLocal(dadosParaSalvar(), estado.versao, undefined, token);
+  }
   try {
     estado.tab = await carregarTabelas();
   } catch (err) {
@@ -1279,6 +1345,7 @@ async function comecar() {
   }
   ligar();
   mostrar();
+  if (linkRuim) avisar('Esse link de acesso não abriu. Copie o link inteiro de novo ou me chama no Direct.');
 }
 
 comecar();

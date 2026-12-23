@@ -23,7 +23,8 @@ main { max-width: 560px; margin: 0 auto; padding: 0 14px 40px; }
 .vitrine { margin: 0 -14px; position: relative; }
 .fotos { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .fotos::-webkit-scrollbar { display: none; }
-.fotos img { flex: 0 0 100%; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; scroll-snap-align: center; }
+.fotos img, .fotos video { flex: 0 0 100%; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; scroll-snap-align: center; }
+.fotos video { display: block; background: #e9dfcf; }
 .pontos { position: absolute; bottom: 10px; left: 0; right: 0; display: flex; justify-content: center; gap: 7px; }
 .pontos i { width: 7px; height: 7px; border-radius: 50%; background: rgba(239, 228, 210, .55); }
 .pontos i.on { background: var(--champanhe); }
@@ -126,3 +127,20 @@ input[type="date"] { min-height: 48px; }
 .aviso-medir-botoes{display:flex;gap:10px}
 .aviso-medir button{flex:1;padding:10px 12px;border-radius:8px;border:1px solid #B8956A;background:#B8956A;color:#2a0f14;font:inherit;font-weight:600;cursor:pointer}
 .aviso-medir button.claro{background:transparent;color:#EFE4D2}
+/* 21/12 (auditoria): enquanto o aviso está aberto, a página ganha espaço embaixo; sem isso, no fim da página ele cobria
+   metade do "Enviar pedido pelo WhatsApp" e o toque no meio do botão caía no aviso. Respondeu, o aviso sai e o espaço some */
+body:has(.aviso-medir){padding-bottom:230px}
+
+/* 22/12: os 3 tamanhos (P, M e G), lado a lado no celular de 320 px */
+.tamanhos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 4px; }
+.tamanhos button {
+  font: inherit; cursor: pointer; border-radius: 12px; padding: 10px 4px 9px; text-align: center; display: grid; gap: 1px;
+  background: var(--creme); color: var(--tinta); border: 1px solid #e2d4bd;
+}
+.tamanhos strong { font-size: 30px; line-height: 1; color: var(--vinho); font-weight: 600; }
+.tamanhos span { font-size: 14px; color: var(--suave); }
+.tamanhos small { font-size: 15px; color: var(--vinho); font-weight: 600; }
+.tamanhos button[aria-pressed="true"] { background: var(--vinho); border-color: var(--vinho); }
+.tamanhos button[aria-pressed="true"] strong, .tamanhos button[aria-pressed="true"] small { color: var(--champanhe); }
+.tamanhos button[aria-pressed="true"] span { color: var(--ouro); }
+.nota-mix { font-size: 15px; color: var(--suave); margin: 10px 0 0; }

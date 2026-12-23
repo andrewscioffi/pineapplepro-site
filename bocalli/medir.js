@@ -64,11 +64,12 @@ export function criarMedicao({ pixelId, g, pagina, enviar, agora = Date.now }) {
 // A CONTAGEM PRÓPRIA (16/12/2026, o Andrews: "Pode pôr"): para ver as visitas sem depender da Meta.
 // Cada passo soma 1 no Supabase (Edge Function `cardapio`, supabase/migracao-019-cardapio-contagem.sql), sem identificar ninguém:
 // vai só a loja, o passo e a origem (bio, story, direct, anuncio, outro). Nada de cookie, nome, aparelho ou o pedido.
-// Não depende do "Pode medir": é só uma conta (como a do site do Alarmino). Cada passo 1 vez por página; a visita, 1 vez por aba.
+// Não depende do "Pode medir": é só uma conta (como a do site do Alarmino). Cada passo 1 vez por aba (21/12, auditoria:
+// antes, só a visita; os outros passos somavam de novo quando a página recarregava na mesma aba, como na volta do WhatsApp).
 export const FUNCAO_CONTAGEM = 'https://foijkkdofcdzgohrixqm.supabase.co/functions/v1/cardapio';
 export const PASSOS = ['visita', 'ficou_15s', 'chegou_total', 'montou', 'pediu'];
 
-/** A contagem do cardápio. `aba` guarda só a marca "esta aba já contou a visita"; o teste no Mac (localhost) não conta. */
+/** A contagem do cardápio. `aba` guarda só as marcas "esta aba já contou este passo"; o teste no Mac (localhost) não conta. */
 export function criarContagem({ loja, aba, pagina, enviar }) {
   const feitos = new Set();
   const local = ['localhost', '127.0.0.1', ''].includes(pagina?.hostname ?? '');
@@ -77,11 +78,9 @@ export function criarContagem({ loja, aba, pagina, enviar }) {
     contar(evento) {
       if (!PASSOS.includes(evento) || feitos.has(evento)) return false;
       feitos.add(evento);
-      if (evento === 'visita') {
-        const chave = `${loja}:visita-contada`;
-        if (aba.ler(chave)) return false;
-        aba.por(chave, '1');
-      }
+      const chave = `${loja}:${evento}-contada`; // a da visita é a de sempre: bocalli:visita-contada
+      if (aba.ler(chave)) return false;
+      aba.por(chave, '1');
       if (local) return false;
       try { enviar(FUNCAO_CONTAGEM, JSON.stringify({ acao: 'evento', loja, evento, origem })); } catch { /* sem contagem */ }
       return true;

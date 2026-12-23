@@ -5,4 +5,4 @@
 .confirmado-caixa small { display: block; margin-bottom: 8px; opacity: .75; }
 .confirmado-codigo { display: block; font-size: clamp(1.9rem, 9vw, 2.6rem); font-weight: 800; letter-spacing: .12em; color: var(--amarelo); overflow-wrap: anywhere; }
 .confirmado .acao { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-[data-com-codigo][hidden], [data-sem-codigo][hidden] { display: none !important; }
+[data-com-codigo][hidden], [data-sem-codigo][hidden], [data-conferindo][hidden] { display: none !important; }

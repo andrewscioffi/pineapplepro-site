@@ -718,6 +718,8 @@ html.cursor-vivo .luz-cursor { opacity: 1; }
 .oferta-selo { align-self: flex-start; margin-bottom: 12px; padding: 4px 10px; border-radius: 999px; font-size: .7rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--preto); background: var(--amarelo); }
 .oferta-extra { font-size: .82rem; color: var(--texto-3); }
 .oferta-extra a { color: var(--amarelo); font-weight: 700; text-underline-offset: 3px; white-space: nowrap; }
+/* 21/12 (conferência): sem o acesso neste navegador, o "mais 10" vira um texto sem link (site.js); ele quebra a linha no celular */
+.oferta-extra a:not([href]) { white-space: normal; }
 .oferta-extra:has(a[hidden]) { display: none; }
 
 /* os serviços feitos pela gente: 4 vidros, o "a partir de" no pé de cada um */

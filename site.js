@@ -11,6 +11,7 @@ import { PRODUTOS, FRASES, cadeadoSvg, COMPRA_PINE_COST, COMPRAS, ISCA, SERVICOS
 import { ligarVidro } from './comum/vidro.js';
 import { ligarInteracao, estourarEm, vibrar, temMouse, pedeMenosMovimento } from './comum/interacao.js';
 import { ligarPixel } from './comum/pixel.js';
+import { guarda, tokenValido } from './comum/acesso.js';
 
 const AVISO_COPIOU = 'Frase copiada: é só colar no Direct';
 
@@ -238,7 +239,7 @@ export function cartoesMensais(itens = MENSAIS) {
 }
 
 /** Põe na tela os preços ([data-valor="produto.qual"]), as listas ([data-lista]) e os cartões ([data-trancados], [data-abertos], [data-vitrine], [data-ferramentas]). */
-export function preencherValores(doc, produtos = PRODUTOS, compra = COMPRA_PINE_COST, compras = COMPRAS) {
+export function preencherValores(doc, produtos = PRODUTOS, compra = COMPRA_PINE_COST, compras = COMPRAS, { temAcesso = false } = {}) {
   // o portfólio v2 primeiro: os cartões da isca trazem botões de compra, que o laço de baixo liga
   for (const el of doc.querySelectorAll('[data-isca]')) el.innerHTML = cartoesIsca();
   for (const el of doc.querySelectorAll('[data-servicos]')) el.innerHTML = cartoesServicos();
@@ -246,6 +247,14 @@ export function preencherValores(doc, produtos = PRODUTOS, compra = COMPRA_PINE_
   for (const el of doc.querySelectorAll('[data-nota-mensais]')) el.textContent = NOTA_MENSAIS;
   // o botão de comprar pela Stripe: sem link, fica escondido. data-comprar="vetor" escolhe outro de COMPRAS (12/11)
   for (const el of doc.querySelectorAll('[data-comprar]')) {
+    // 21/12 (auditoria): o "mais 10" só soma na cozinha guardada neste navegador; sem ela, a compra viraria uma 2ª cozinha vazia.
+    // Então, sem o acesso aqui, vira um texto (sem a Stripe e sem contar no pixel): o botão das 10 fichas está dentro da ferramenta
+    if (el.dataset?.comprar === 'mais10' && !temAcesso) {
+      el.removeAttribute?.('data-comprar');
+      el.hidden = false;
+      el.textContent = 'Abra a sua cozinha pelo link que você guardou: o botão das 10 fichas está lá';
+      continue;
+    }
     const c = el.dataset?.comprar ? compras[el.dataset.comprar] ?? {} : compra;
     el.hidden = !c.link;
     if (c.link) { el.href = c.link; el.textContent = c.texto; }
@@ -323,7 +332,7 @@ export async function ligarCadeados(doc) {
 }
 
 if (typeof document !== 'undefined') {
-  preencherValores(document);
+  preencherValores(document, PRODUTOS, COMPRA_PINE_COST, COMPRAS, { temAcesso: tokenValido(guarda(window).ler('pinecost:acesso')) });
   ligarBotoes(document, window);
   ligarVidro(document);
   ligarInteracao(document);

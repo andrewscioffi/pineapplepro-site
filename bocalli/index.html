@@ -6,12 +6,12 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tábua de Frios Bocalli</title>
-<meta name="description" content="Tábua de frios para o Natal, o Ano-Novo ou o dia que você quiser: 3 queijos, 3 embutidos, castanhas, frutas e geleias. Serve de 8 a 10 pessoas, com entrega grátis em Maringá e Sarandi.">
+<meta name="description" content="Tábuas de frios P, M e G para o Natal, o Ano-Novo ou o dia que você quiser: queijos, embutidos, castanhas, frutas e geleias, de 2 a 10 pessoas, com entrega grátis em Maringá e Sarandi.">
 <meta name="robots" content="noindex">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:title" content="Tábua de Frios Bocalli">
-<meta property="og:description" content="Tábua de frios para o Natal, o Ano-Novo ou o dia que você quiser: 3 queijos, 3 embutidos, castanhas, frutas e geleias. Serve de 8 a 10 pessoas, com entrega grátis em Maringá e Sarandi.">
+<meta property="og:description" content="Tábuas de frios P, M e G para o Natal, o Ano-Novo ou o dia que você quiser: queijos, embutidos, castanhas, frutas e geleias, de 2 a 10 pessoas, com entrega grátis em Maringá e Sarandi.">
 <meta property="og:url" content="https://pineapplepro.com.br/bocalli/">
 <meta property="og:image" content="https://pineapplepro.com.br/bocalli/tabua-1.jpg">
 <meta name="theme-color" content="#4A1C24">
@@ -29,7 +29,7 @@
 
 <main>
   <section class="vitrine" aria-label="Fotos da tábua">
-    <div class="fotos" id="fotos">
+    <div class="fotos" id="fotos" data-tamanho="g">
       <img src="tabua-1.jpg" alt="A tábua de frios vista de cima" width="1350" height="1800">
       <img src="tabua-2.jpg" alt="A tábua de frios de perto" width="1350" height="1800" loading="lazy">
       <img src="tabua-3.jpg" alt="A tábua de frios na mesa" width="1350" height="1800" loading="lazy">
@@ -39,8 +39,9 @@
 
   <section class="cartao">
     <h1><span class="cursiva">Tábua de Frios</span><small>Natal, Ano-Novo ou o dia que você quiser</small></h1>
+    <div class="tamanhos" id="tamanhos" role="group" aria-label="O tamanho da tábua"></div>
     <ul class="selos">
-      <li>Serve de 8 a 10 pessoas</li>
+      <li id="serve">Serve de 8 a 10 pessoas</li>
       <li>Entrega grátis em Maringá e Sarandi</li>
       <li>A tábua de madeira é sua</li>
     </ul>
@@ -52,6 +53,7 @@
     <p class="dica">Quer trocar algum item? Toque em <b>trocar</b>. Até <b id="max-trocas">3</b> trocas por tábua.</p>
     <div id="grupos"></div>
     <p class="contador" id="contador">0 de 3 trocas</p>
+    <p class="nota-mix" id="nota-mix"></p>
   </section>
 
   <section class="cartao">
@@ -66,7 +68,7 @@
       <div class="datas-rapidas" id="datas-rapidas"></div>
     </div>
     <p class="dica">Ou qualquer outro dia, com <b>48 horas</b> de antecedência:</p>
-    <label>Dia da entrega<input type="date" id="data" required></label>
+    <label>Dia da entrega<input type="date" id="data" required autocomplete="off"></label>
     <p class="nota-data" id="nota-data" role="status"></p>
   </section>
 

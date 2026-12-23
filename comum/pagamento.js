@@ -46,12 +46,20 @@ export async function ligarConfirmacao(doc, janela, copiar, { buscar = janela.fe
   if (sessao && liberado) {
     const g = A.guarda(janela);
     const tinha = A.lerAcesso({ location: { search: '' } }, g);
-    const r = await A.ativar(sessao, tinha, buscar);
+    // 21/12 (auditoria): enquanto a função confere na Stripe, a página diz que está conferindo (antes o meio ficava em branco)
+    const conferindo = doc.querySelector('[data-conferindo]');
+    if (conferindo) conferindo.hidden = false;
+    // 21/12: sem acesso guardado, este navegador propõe o código e guarda antes de pedir; se a resposta se perde, recarregar libera
+    const novo = tinha ? null : A.codigoProposto(g, janela.crypto ?? globalThis.crypto);
+    const r = await A.ativar(sessao, tinha, buscar, { novo });
+    if (conferindo) conferindo.hidden = true;
     // 12/11: a compra conferida na Stripe vai para o pixel (só o valor; uma vez só; só com o "Pode medir")
     if (r.ok && Number.isInteger(r.centavos)) { try { medirCompra(codigo, r.centavos); } catch { /* nunca atrapalha a liberação */ } }
     if (r.ok && r.tipo === 'ferramenta' && (r.token || (r.ja_usada && tinha))) {
       const token = r.token ?? tinha;
       A.guardarAcesso(token, g);
+      // o acesso ficou guardado: a proposta não vale para a próxima compra
+      A.esquecerProposto(g);
       mostrarLiberado(doc, janela, token, r.fichas);
       return codigo;
     }

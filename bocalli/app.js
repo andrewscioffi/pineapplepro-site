@@ -1,9 +1,11 @@
 // O cardápio digital do Bocalli (15/12/2026): a tábua, as trocas (até 3), os adicionais, a data e o pedido.
 // Nada é guardado nem enviado a servidor: o pedido vira uma mensagem pronta no WhatsApp do Bocalli.
 // A data: qualquer dia, com 48 horas de antecedência (15/12, o Andrews: hoje 15 → do dia 17 em diante).
+// 22/12: 3 tamanhos (P, M e G), cada um com o preço, a lista e a vitrine dele; a G abre escolhida, e ?tamanho=p|m abre direto
 import { TABUA } from './dados.js';
 import { CONFIG } from './config.js';
 import { ligarMedicao } from './medir.js';
+import { limitesDaData, datasDeFesta, conferirDia, horaDeMaringa } from './datas.js';
 
 // o pixel (15/12): entrada, tempo, chegou ao total, mexeu na tábua e mandou o pedido; só com o "Pode medir" (medir.js)
 // e a contagem própria (16/12): os mesmos passos, sem nome, somados no Supabase, com ou sem o "Pode medir"
@@ -14,23 +16,92 @@ const $ = (id) => document.getElementById(id);
 const brl = (v) => 'R$ ' + v.toFixed(2).replace('.', ',');
 const mais = (v) => (v > 0 ? '+ ' + brl(v) : 'grátis');
 
-const estado = { trocas: {}, adicionais: {}, textos: {}, data: null };  // data: 'AAAA-MM-DD'; textos: o do cartão escrito à mão
+const pedido = new URLSearchParams(location.search).get('tamanho');
+const estado = {
+  tamanho: TABUA.tamanhos.some((t) => t.id === pedido) ? pedido : TABUA.padrao,
+  trocas: {}, adicionais: {}, textos: {}, data: null,  // data: 'AAAA-MM-DD'; textos: o do cartão escrito à mão
+};
 // trocas: { "gouda": {nome, preco} }   adicionais: { indice: quantidade }
+const tam = () => TABUA.tamanhos.find((t) => t.id === estado.tamanho);
+/** "Tábua de Frios Bocalli G (8 a 10 pessoas)": o nome que vai no resumo e na mensagem. */
+const nomeDoPedido = () => `${TABUA.produto} ${tam().letra} (${tam().serve})`;
+
+// ---------- os tamanhos (22/12) ----------
+function desenharTamanhos() {
+  const caixa = $('tamanhos');
+  TABUA.tamanhos.forEach((t) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.id = t.id;
+    b.innerHTML = '<strong></strong><span></span><small></small>';
+    b.querySelector('strong').textContent = t.letra;
+    b.querySelector('span').textContent = t.serve;
+    b.querySelector('small').textContent = brl(t.preco);
+    b.addEventListener('click', () => {
+      if (t.id === estado.tamanho) return;
+      estado.tamanho = t.id;
+      estado.trocas = {};  // cada tamanho tem a lista dele: a troca de um não passa para o outro
+      mostrarTamanho();
+      atualizar();
+      mexeu();
+    });
+    caixa.append(b);
+  });
+}
+
+/** O tamanho escolhido na tela: o botão marcado, quantas pessoas, o preço, a lista e a vitrine. */
+function mostrarTamanho() {
+  const t = tam();
+  document.querySelectorAll('#tamanhos button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === t.id)));
+  $('serve').textContent = `Serve de ${t.serve}`;
+  $('preco-base').textContent = brl(t.preco);
+  desenharGrupos();
+  desenharVitrine();
+}
+
+/** As fotos e o vídeo do tamanho. A G já vem no index.html: só refaz quando o tamanho na vitrine é outro. */
+function desenharVitrine() {
+  const fotos = $('fotos');
+  const t = tam();
+  if (fotos.dataset.tamanho === t.id) return;
+  fotos.dataset.tamanho = t.id;
+  // quem pediu menos movimento no celular vê o vídeo parado, com o botão de tocar
+  const calmo = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  fotos.innerHTML = t.midia.map((m, i) => (m.tipo === 'video'
+    ? `<video src="${esc(m.src)}" poster="${esc(m.capa)}" aria-label="${esc(m.alt)}" width="1080" height="1440" muted loop playsinline preload="metadata"${calmo ? ' controls' : ' autoplay'}></video>`
+    : `<img src="${esc(m.src)}" alt="${esc(m.alt)}" width="1350" height="1800"${i ? ' loading="lazy"' : ''}>`)).join('');
+  fotos.scrollLeft = 0;
+  $('pontos').innerHTML = t.midia.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('');
+  fotos.querySelectorAll('video').forEach((v) => {
+    v.muted = true;  // o vídeo criado pelo app.js só toca sozinho no celular se estiver mudo de verdade
+    if (!calmo) v.play?.()?.catch?.(() => {});
+  });
+}
 
 function desenharGrupos() {
   const caixa = $('grupos');
-  TABUA.grupos.forEach((g) => {
+  caixa.textContent = '';
+  tam().grupos.forEach((g) => {
     const bloco = document.createElement('div');
     bloco.className = 'grupo';
-    bloco.innerHTML = `<h3>${g.grupo}</h3>`;
+    bloco.innerHTML = `<h3>${esc(g.grupo)}</h3>`;
     g.itens.forEach((it) => {
       const linha = document.createElement('div');
       linha.className = 'item';
+      // 22/12: o que não tem troca na tabela vem fixo, sem o "trocar" (torradas, palmito, caprese, morango, cereja...)
+      if (!it.trocas.length) {
+        linha.innerHTML = '<span class="nome" data-nome></span>';
+        linha.querySelector('[data-nome]').textContent = it.nome;
+        bloco.append(linha);
+        return;
+      }
       const id = 'troca-' + it.nome.replace(/\W+/g, '-');
+      // 21/12 (auditoria): autocomplete="off" nas trocas, na data e no texto do cartão: quem volta do WhatsApp numa página
+      // recarregada não recebe essas escolhas repostas pelo navegador (a tela mostrava a troca, e o pedido não tinha)
       linha.innerHTML = `
         <span class="nome" data-nome></span>
         <label class="trocar"><span class="sr">Trocar ${it.nome}</span>
-          <select id="${id}"><option value="">trocar</option></select>
+          <select id="${id}" autocomplete="off"><option value="">trocar</option></select>
         </label>`;
       linha.querySelector('[data-nome]').textContent = it.nome;
       const sel = linha.querySelector('select');
@@ -72,7 +143,7 @@ function desenharAdicionais() {
       caixaTexto = document.createElement('label');
       caixaTexto.className = 'texto-adicional';
       caixaTexto.hidden = true;
-      caixaTexto.innerHTML = '<span></span><textarea maxlength="200" rows="3" placeholder="Ex.: Feliz Natal! Com carinho, Ana e Pedro"></textarea>';
+      caixaTexto.innerHTML = '<span></span><textarea autocomplete="off" maxlength="200" rows="3" placeholder="Ex.: Feliz Natal! Com carinho, Ana e Pedro"></textarea>';
       caixaTexto.querySelector('span').textContent = a.texto;
       caixaTexto.querySelector('textarea').addEventListener('input', (e) => { estado.textos[i] = e.target.value; $('falta').textContent = ''; });
     }
@@ -95,15 +166,8 @@ function desenharAdicionais() {
   });
 }
 
-// ---------- a data (qualquer dia, com antecedência) ----------
+// ---------- a data (qualquer dia, com antecedência; cada festa com o seu prazo: datas.js) ----------
 const doisDig = (n) => String(n).padStart(2, '0');
-const isoLocal = (d) => `${d.getFullYear()}-${doisDig(d.getMonth() + 1)}-${doisDig(d.getDate())}`;
-const somarDias = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; };
-
-/** O primeiro e o último dia que dá para pedir, a partir de hoje (no relógio de quem pede). */
-export function limitesDaData(hoje = new Date()) {
-  return { min: isoLocal(somarDias(hoje, TABUA.antecedencia_dias)), max: isoLocal(somarDias(hoje, TABUA.dias_a_frente)) };
-}
 
 /** "24/12 (quinta) · Natal · entrega até as 14h" ou "20/12 (domingo) · o horário a gente combina". */
 function rotuloDaData(iso) {
@@ -113,45 +177,62 @@ function rotuloDaData(iso) {
   return `${doisDig(d)}/${doisDig(m)} (${dia})` + (especial ? ` · ${especial}` : ' · o horário a gente combina');
 }
 
-/** As datas de festa que ainda dá para pedir (a próxima de cada uma, dentro dos limites), em ordem. */
-export function datasDeFesta(hoje = new Date()) {
-  const { min, max } = limitesDaData(hoje);
-  return Object.entries(TABUA.datas_especiais).map(([md, rotulo]) => {
-    let iso = `${hoje.getFullYear()}-${md}`;
-    if (iso < min) iso = `${hoje.getFullYear() + 1}-${md}`;
-    return { iso, rotulo };
-  }).filter((d) => d.iso >= min && d.iso <= max).sort((a, b) => a.iso.localeCompare(b.iso));
+// as datas de Natal e Ano-Novo como atalho (15/12, o Andrews: "ênfase nas datas que estavam definidas")
+// 21/12: a festa sai do atalho quando o prazo dela fecha (Natal em 22/12; Réveillon e Ano-Novo em 29/12)
+// 21/12 (auditoria): os atalhos são refeitos no relógio de agora ao escolher uma data e ao voltar para a aba
+// (a aba aberta em 22/12 à noite ainda mostrava o Natal depois da meia-noite); com as mesmas festas, os botões ficam
+function desenharFestas(agora = horaDeMaringa()) {
+  const campo = $('data');
+  const rapidas = $('datas-rapidas');
+  const festas = datasDeFesta(TABUA, agora);
+  const naTela = [...rapidas.querySelectorAll('button')].map((b) => b.dataset.iso).join();
+  if (naTela !== festas.map((f) => f.iso).join()) {
+    rapidas.textContent = '';
+    festas.forEach(({ iso, rotulo }) => {
+      const [, m, d] = iso.split('-');
+      const [festa, hora] = rotulo.split(' · ');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.iso = iso;
+      b.innerHTML = `<strong>${d}/${m}</strong><span></span><small></small>`;
+      b.querySelector('span').textContent = festa;
+      b.querySelector('small').textContent = hora;
+      b.addEventListener('click', () => { campo.value = iso; campo.dispatchEvent(new Event('change')); });
+      rapidas.append(b);
+    });
+  }
+  rapidas.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.iso === campo.value)));
+  $('bloco-festas').hidden = festas.length === 0;
+  // 21/12 (auditoria): sem festa para pedir (de 30/12 em diante), o título fala só do dia que a pessoa quiser
+  const titulo = document.querySelector('h1 small');
+  if (!festas.length && titulo) titulo.textContent = 'Para o dia que você quiser';
 }
 
 function ligarData() {
   const campo = $('data');
-  const { min, max } = limitesDaData();
+  const { min, max } = limitesDaData(TABUA);
   campo.min = min; campo.max = max;
-  // as datas de Natal e Ano-Novo como atalho (15/12, o Andrews: "ênfase nas datas que estavam definidas")
-  const rapidas = $('datas-rapidas');
-  const festas = datasDeFesta();
-  festas.forEach(({ iso, rotulo }) => {
-    const [, m, d] = iso.split('-');
-    const [festa, hora] = rotulo.split(' · ');
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.iso = iso;
-    b.setAttribute('aria-pressed', 'false');
-    b.innerHTML = `<strong>${d}/${m}</strong><span></span><small></small>`;
-    b.querySelector('span').textContent = festa;
-    b.querySelector('small').textContent = hora;
-    b.addEventListener('click', () => { campo.value = iso; campo.dispatchEvent(new Event('change')); });
-    rapidas.append(b);
+  desenharFestas();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    const agora = horaDeMaringa();
+    const lim = limitesDaData(TABUA, agora);
+    campo.min = lim.min; campo.max = lim.max;
+    desenharFestas(agora);
   });
-  $('bloco-festas').hidden = festas.length === 0;
   campo.addEventListener('change', () => {
-    rapidas.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.iso === campo.value)));
+    // 21/12 (auditoria): o dia é conferido no relógio de agora, não no da hora em que a aba abriu,
+    // e no horário de Brasília, qualquer que seja o fuso do celular (as outras contas do datas.js já usam esse relógio)
+    const agora = horaDeMaringa();
+    desenharFestas(agora);
     const v = campo.value;
     if (!v) { estado.data = null; $('nota-data').textContent = ''; atualizar(); return; }
-    if (v < min || v > max) {
+    const lim = limitesDaData(TABUA, agora);
+    campo.min = lim.min; campo.max = lim.max;
+    const r = conferirDia(TABUA, v, agora);
+    if (!r.ok) {
       estado.data = null;
-      const [a, m, d] = min.split('-');
-      $('nota-data').textContent = v < min ? `Precisamos de 48 horas: o primeiro dia livre é ${d}/${m}.` : 'Esse dia ainda está longe: chama no WhatsApp que a gente vê.';
+      $('nota-data').textContent = r.motivo;
     } else {
       estado.data = { id: v, rotulo: rotuloDaData(v) };
       $('nota-data').textContent = estado.data.rotulo;
@@ -164,7 +245,7 @@ function ligarData() {
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function total() {
-  let t = TABUA.preco;
+  let t = tam().preco;
   Object.values(estado.trocas).forEach((x) => { t += x.preco; });
   Object.entries(estado.adicionais).forEach(([i, q]) => { t += TABUA.adicionais[i].preco * q; });
   return Math.round(t * 100) / 100;
@@ -175,12 +256,11 @@ function atualizar() {
   $('contador').textContent = `${n} de ${TABUA.max_trocas} trocas`;
   $('contador').classList.toggle('cheio', n >= TABUA.max_trocas);
   // com 3 trocas, os outros itens não trocam mais (só o que já foi trocado pode mudar ou voltar)
-  document.querySelectorAll('#grupos .item').forEach((l) => {
-    const sel = l.querySelector('select');
+  document.querySelectorAll('#grupos select').forEach((sel) => {  // 22/12: o item fixo não tem o "trocar"
     sel.disabled = n >= TABUA.max_trocas && sel.value === '';
   });
 
-  const linhas = [`<div><span>${esc(TABUA.produto)}</span><span>${brl(TABUA.preco)}</span></div>`];
+  const linhas = [`<div><span>${esc(nomeDoPedido())}</span><span>${brl(tam().preco)}</span></div>`];
   Object.entries(estado.trocas).forEach(([sai, x]) => {
     linhas.push(`<div class="sub"><span>troca: ${esc(sai)} → ${esc(x.nome)}</span><span>${mais(x.preco)}</span></div>`);
   });
@@ -197,17 +277,23 @@ function atualizar() {
 /** Quantos itens vão no pedido: a tábua e cada adicional. */
 const itens = () => 1 + Object.values(estado.adicionais).reduce((s, q) => s + q, 0);
 
+/** O que falta para mandar o pedido: [a frase, o campo para levar a pessoa até ele] (17/12: a frase aparecia longe do campo). */
 function falta() {
-  if (!estado.data) return 'Escolha a data da entrega (com 48 horas de antecedência).';
+  // 21/12 (auditoria): o dia escolhido vale no relógio de agora (a aba aberta em 22/12 à noite ainda mandava o Natal em 23/12)
+  if (estado.data) {
+    const r = conferirDia(TABUA, estado.data.id);
+    if (!r.ok) { $('data').dispatchEvent(new Event('change')); return [r.motivo, $('data')]; }
+  }
+  if (!estado.data) return ['Escolha a data da entrega (com 48 horas de antecedência).', $('data')];
   const semTexto = TABUA.adicionais.findIndex((a, i) => a.texto && estado.adicionais[i] && !(estado.textos[i] || '').trim());
-  if (semTexto >= 0) return 'Escreva o que vai no cartão.';
-  if ($('nome').value.trim().length < 2) return 'Escreva o seu nome.';
-  if ($('endereco').value.trim().length < 6) return 'Escreva o endereço de entrega.';
-  return '';
+  if (semTexto >= 0) return ['Escreva o que vai no cartão.', [...document.querySelectorAll('#adicionais textarea')].find((t) => t.offsetParent && !t.value.trim())];
+  if ($('nome').value.trim().length < 2) return ['Escreva o seu nome.', $('nome')];
+  if ($('endereco').value.trim().length < 6) return ['Escreva o endereço de entrega.', $('endereco')];
+  return ['', null];
 }
 
 function mensagem() {
-  const l = [`Olá! Quero encomendar a ${TABUA.produto}.`, '', `📅 Data: ${estado.data.rotulo}`];
+  const l = [`Olá! Quero encomendar a ${nomeDoPedido()}.`, '', `📅 Data: ${estado.data.rotulo}`];
   const tr = Object.entries(estado.trocas);
   if (tr.length) {
     l.push('', '🔄 Trocas:');
@@ -240,15 +326,20 @@ async function copiar(texto) {
   return ok;
 }
 
-/** O link do WhatsApp com o pedido já escrito. */
-export const linkDoWhatsApp = (numero, texto) => `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
+/** O link do WhatsApp com o pedido já escrito. 17/12: direto no api.whatsapp.com, porque o wa.me troca os emojis por "�" ao redirecionar. */
+export const linkDoWhatsApp = (numero, texto) => `https://api.whatsapp.com/send?phone=${numero}&text=${encodeURIComponent(texto)}`;
 
 function enviar() {
-  const f = falta();
-  if (f) { $('falta').textContent = f; return; }
+  const [f, campo] = falta();
+  if (f) {
+    $('falta').textContent = f;
+    if (campo) { campo.scrollIntoView({ block: 'center' }); campo.focus({ preventScroll: true }); }
+    return;
+  }
   medicao.checkout(total(), itens());
-  const link = linkDoWhatsApp(CONFIG.whatsapp, mensagem());
-  if (!window.open(link, '_blank', 'noopener')) location.href = link;
+  // 17/12: abre uma vez só, na mesma aba. O window.open com 'noopener' sempre devolve null, então a volta para o
+  // location.href abria o WhatsApp 2 vezes; e o navegador de dentro do Instagram costuma barrar a aba nova.
+  location.href = linkDoWhatsApp(CONFIG.whatsapp, mensagem());
 }
 
 function ligarPagamento() {
@@ -275,16 +366,16 @@ function ligarFimDaPagina() {
 
 function ligarFotos() {
   const fotos = $('fotos');
-  const pontos = [...$('pontos').children];
   fotos.addEventListener('scroll', () => {
     const i = Math.round(fotos.scrollLeft / fotos.clientWidth);
-    pontos.forEach((p, k) => p.classList.toggle('on', k === i));
+    [...$('pontos').children].forEach((p, k) => p.classList.toggle('on', k === i));  // 22/12: os pontos mudam com o tamanho
   }, { passive: true });
 }
 
 $('max-trocas').textContent = TABUA.max_trocas;
-$('preco-base').textContent = brl(TABUA.preco);
-desenharGrupos();
+$('nota-mix').textContent = TABUA.nota_mix;
+desenharTamanhos();
+mostrarTamanho();
 desenharAdicionais();
 ligarData();
 ligarPagamento();

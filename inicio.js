@@ -9,7 +9,7 @@
 //      só pelo CSS); o recibo do Pine Cost faz a conta quando aparece
 //   3. o "como funciona" que se escreve: a conversa de exemplo do Direct anda junto com a rolagem (a foto é um exemplo
 //      real: a pessoa manda a do celular e recebe a revitalizada, junto com a ficha)
-//   4. o escritório vivo: as 22 mesinhas acendem junto com a contagem (nada de nome de cargo)
+//   4. o escritório vivo: as mesinhas (1 por cargo de .claude/agents) acendem junto com a contagem (nada de nome de cargo)
 // Nada é gravado e nada sai daqui. Quem pediu menos movimento vê tudo pronto, parado e funcionando.
 import { calcular, carregarTabelas, cupom, sinal, reais, montarResumo, esc } from './comum/ficha.js';
 import { EXEMPLOS } from './comum/exemplos.js';
@@ -822,7 +822,7 @@ function ligarConversa(palco, tab) {
 }
 
 // =====================================================================================================
-// 4. O ESCRITÓRIO VIVO (as 22 mesinhas acendem junto com a contagem)
+// 4. O ESCRITÓRIO VIVO (as mesinhas acendem junto com a contagem)
 // =====================================================================================================
 
 function ligarEscritorio(doc) {
