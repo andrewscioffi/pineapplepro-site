@@ -10,7 +10,8 @@ import { limitesDaData, datasDeFesta, conferirDia, horaDeMaringa } from './datas
 // o pixel (15/12): entrada, tempo, chegou ao total, mexeu na tábua e mandou o pedido; só com o "Pode medir" (medir.js)
 // e a contagem própria (16/12): os mesmos passos, sem nome, somados no Supabase, com ou sem o "Pode medir"
 const medicao = ligarMedicao(document, window, CONFIG.pixel_id);
-const mexeu = () => medicao.carrinho(total());
+// 27/12: cada mexida também entra no caminho da visita (o passo e, quando tem, o tamanho ou o dia)
+const mexeu = (passo, detalhe) => { medicao.carrinho(total()); medicao.passo(passo, detalhe, total()); };
 
 const $ = (id) => document.getElementById(id);
 const brl = (v) => 'R$ ' + v.toFixed(2).replace('.', ',');
@@ -43,7 +44,7 @@ function desenharTamanhos() {
       estado.trocas = {};  // cada tamanho tem a lista dele: a troca de um não passa para o outro
       mostrarTamanho();
       atualizar();
-      mexeu();
+      mexeu('tamanho', tam().letra);
     });
     caixa.append(b);
   });
@@ -119,7 +120,7 @@ function desenharGrupos() {
           ? esc(it.nome)
           : `<s>${esc(it.nome)}</s> → <b>${esc(estado.trocas[it.nome].nome)}</b>`;
         atualizar();
-        mexeu();
+        mexeu('troca');
       });
       bloco.append(linha);
     });
@@ -152,7 +153,7 @@ function desenharAdicionais() {
       if (q) estado.adicionais[i] = q; else delete estado.adicionais[i];
       saida.textContent = q;
       linha.classList.toggle('on', q > 0);
-      if (d > 0) mexeu();
+      if (d > 0) mexeu('adicional');
       if (caixaTexto) {
         caixaTexto.hidden = q === 0;
         if (q > 0) caixaTexto.querySelector('textarea').focus();
@@ -238,7 +239,7 @@ function ligarData() {
       $('nota-data').textContent = estado.data.rotulo;
     }
     atualizar();
-    if (estado.data) mexeu();
+    if (estado.data) mexeu('data', `${v.slice(8)}/${v.slice(5, 7)}`);
   });
 }
 
@@ -332,6 +333,7 @@ export const linkDoWhatsApp = (numero, texto) => `https://api.whatsapp.com/send?
 function enviar() {
   const [f, campo] = falta();
   if (f) {
+    medicao.passo('faltou', campo?.tagName === 'TEXTAREA' ? 'cartao' : campo?.id); // só qual campo, nunca o que foi escrito
     $('falta').textContent = f;
     if (campo) { campo.scrollIntoView({ block: 'center' }); campo.focus({ preventScroll: true }); }
     return;
@@ -354,6 +356,8 @@ function ligarPagamento() {
     });
   }
   $('enviar').addEventListener('click', enviar);
+  // começou a preencher a entrega: só o aviso de que começou, 1 vez
+  ['nome', 'endereco'].forEach((id) => $(id).addEventListener('input', () => medicao.passo('dados')));
 }
 
 /** Chegou ao total do pedido (o fim da página): o sinal sai quando o resumo aparece na tela. */

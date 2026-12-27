@@ -88,6 +88,48 @@ export function criarContagem({ loja, aba, pagina, enviar }) {
   };
 }
 
+// O CAMINHO DE CADA VISITA (27/12/2026, o Andrews: "Pode fazer"): além de somar, grava os passos de cada visita em ordem.
+// Vai um código sorteado na aba (some quando ela fecha), a origem, o passo, os segundos, o tamanho, a data ou o campo que
+// faltou e o valor da tábua. Nunca o que a pessoa escreveu (nome, endereço, telefone, recado, cartão), cookie ou aparelho.
+export const PASSOS_DO_CAMINHO = ['abriu', 'ficou', 'tamanho', 'troca', 'adicional', 'data', 'total', 'dados', 'faltou', 'enviou'];
+const UMA_VEZ = new Set(['abriu', 'ficou', 'total', 'dados']);
+const DETALHE = /^(P|M|G|[0-3][0-9]\/[01][0-9]|data|cartao|nome|endereco)$/;
+const MAX_PASSOS = 60;
+
+/** O caminho da visita. A aba guarda o código, a hora da 1ª abertura e o que já foi (recarregar continua o mesmo). */
+export function criarCaminho({ loja, aba, pagina, enviar, sortear, agora = Date.now }) {
+  const local = ['localhost', '127.0.0.1', ''].includes(pagina?.hostname ?? '');
+  const origem = origemDaVisita(pagina?.search);
+  const chave = `${loja}:caminho`;
+  let estado = null;
+  try { estado = JSON.parse(aba.ler(chave) ?? 'null'); } catch { /* guarda estragada: começa de novo */ }
+  if (!estado?.visita) estado = { visita: sortear(), inicio: agora(), feitos: [], n: 0, ultimo: '' };
+  return {
+    passo(nome, detalhe, valor) {
+      if (!PASSOS_DO_CAMINHO.includes(nome) || estado.n >= MAX_PASSOS) return false;
+      const d = typeof detalhe === 'string' && DETALHE.test(detalhe) ? detalhe : undefined;
+      const t = Number.isFinite(valor) ? Math.round(valor * 100) / 100 : undefined;
+      const assinatura = [nome, d, t].join('|');
+      if (UMA_VEZ.has(nome) ? estado.feitos.includes(nome) : assinatura === estado.ultimo) return false;
+      if (UMA_VEZ.has(nome)) estado.feitos.push(nome);
+      else estado.ultimo = assinatura;
+      estado.n += 1;
+      aba.por(chave, JSON.stringify(estado));
+      if (local) return false;
+      const corpo = { acao: 'passo', loja, visita: estado.visita, origem, passo: nome,
+        s: Math.max(0, Math.round((agora() - estado.inicio) / 1000)), d, t };
+      try { enviar(FUNCAO_CONTAGEM, JSON.stringify(corpo)); } catch { /* sem caminho */ }
+      return true;
+    },
+  };
+}
+
+/** 16 letras de 0 a f, sorteadas. */
+function sortearCodigo(janela) {
+  const bytes = janela.crypto.getRandomValues(new Uint8Array(8));
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /** A guarda da aba (sessionStorage): some quando a aba fecha. */
 function guardaDaAba(janela) {
   const ss = () => { try { return janela.sessionStorage ?? null; } catch { return null; } };
@@ -109,20 +151,25 @@ export function avisoHtml() {
  * o aviso (se ainda não escolheu), a entrada e o relógio do tempo na tela. */
 export function ligarMedicao(doc, janela, pixelId, loja = 'bocalli') {
   const g = guarda(janela);
-  const c = criarContagem({ loja, aba: guardaDaAba(janela), pagina: janela.location,
-    // text/plain: o navegador não pergunta antes à função; keepalive manda mesmo saindo da página (o "pediu" abre o WhatsApp)
-    enviar: (url, corpo) => { janela.fetch?.(url, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: corpo })?.catch?.(() => {}); } });
+  // text/plain: o navegador não pergunta antes à função; keepalive manda mesmo saindo da página (o "pediu" abre o WhatsApp)
+  const mandar = (url, corpo) => { janela.fetch?.(url, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: corpo })?.catch?.(() => {}); };
+  const c = criarContagem({ loja, aba: guardaDaAba(janela), pagina: janela.location, enviar: mandar });
+  let caminho = null; // sem o sorteio do navegador (muito antigo), a contagem segue e o caminho fica de fora
+  try { caminho = criarCaminho({ loja, aba: guardaDaAba(janela), pagina: janela.location, enviar: mandar, sortear: () => sortearCodigo(janela) }); } catch { caminho = null; }
+  const passo = (nome, detalhe, valor) => caminho?.passo(nome, detalhe, valor) ?? false;
   const m = criarMedicao({ pixelId, g, pagina: janela.location,
     enviar: (u) => { const img = new janela.Image(1, 1); img.referrerPolicy = 'no-referrer'; img.src = u; } });
   const tudo = {
     ativo: m.ativo,
+    passo,
     entrada: () => { c.contar('visita'); return m.entrada(); },
-    tempo: (s) => { if (s >= 15) c.contar('ficou_15s'); return m.tempo(s); },
-    fim: (v) => { c.contar('chegou_total'); return m.fim(v); },
+    tempo: (s) => { if (s >= 15) { c.contar('ficou_15s'); passo('ficou'); } return m.tempo(s); },
+    fim: (v) => { c.contar('chegou_total'); passo('total', null, v); return m.fim(v); },
     carrinho: (v) => { c.contar('montou'); return m.carrinho(v); },
-    checkout: (v, itens) => { c.contar('pediu'); return m.checkout(v, itens); },
+    checkout: (v, itens) => { c.contar('pediu'); passo('enviou', null, v); return m.checkout(v, itens); },
   };
   c.contar('visita');
+  passo('abriu');
   // o tempo só conta com a página na tela; o marco que passou antes do "Pode medir" sai quando a pessoa deixar
   let segundos = 0;
   const relogio = janela.setInterval(() => {
