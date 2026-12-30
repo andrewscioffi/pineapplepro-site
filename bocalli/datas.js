@@ -12,8 +12,18 @@ const diaMes = (iso) => { const [, m, d] = iso.split('-'); return `${d}/${m}`; }
  *  contas daqui leem o "hoje". Brasília é UTC-3, sem horário de verão desde 2019 (se ele voltar, o 180 precisa mudar). */
 export const horaDeMaringa = (agora = new Date()) => new Date(agora.getTime() + (agora.getTimezoneOffset() - 180) * 60000);
 
+/** 30/12: quando o cardápio vende só alguns dias (virada.js), os que ainda estão abertos, em ordem. */
+export function diasAbertos(tabua, hoje = horaDeMaringa()) {
+  const agora = `${isoLocal(hoje)}T${doisDig(hoje.getHours())}`;
+  return Object.entries(tabua.so_os_dias).filter(([, ate]) => agora < ate).map(([iso]) => iso).sort();
+}
+
 /** O primeiro e o último dia que dá para pedir, a partir de hoje (no relógio de Brasília). */
 export function limitesDaData(tabua, hoje = horaDeMaringa()) {
+  if (tabua.so_os_dias) {
+    const abertos = diasAbertos(tabua, hoje);
+    return { min: abertos[0] || '', max: abertos.at(-1) || '' };
+  }
   return { min: isoLocal(somarDias(hoje, tabua.antecedencia_dias)), max: isoLocal(somarDias(hoje, tabua.dias_a_frente)) };
 }
 
@@ -35,6 +45,7 @@ export function prazoFechado(tabua, iso, hoje = horaDeMaringa()) {
 
 /** O primeiro dia que dá para pedir: com 48 horas e fora das festas que já fecharam (ou null). */
 export function primeiroDiaLivre(tabua, hoje = horaDeMaringa()) {
+  if (tabua.so_os_dias) return diasAbertos(tabua, hoje)[0] || null;
   const { min, max } = limitesDaData(tabua, hoje);
   const [a, m, d] = min.split('-').map(Number);
   for (let dia = new Date(a, m - 1, d); isoLocal(dia) <= max; dia = somarDias(dia, 1)) {
@@ -45,6 +56,12 @@ export function primeiroDiaLivre(tabua, hoje = horaDeMaringa()) {
 
 /** O dia escolhido vale? { ok: true } ou { ok: false, motivo } com a frase para a pessoa. */
 export function conferirDia(tabua, iso, hoje = horaDeMaringa()) {
+  if (tabua.so_os_dias) {
+    const abertos = diasAbertos(tabua, hoje);
+    if (abertos.includes(iso)) return { ok: true };
+    const agora = abertos.length ? `Agora só dá para pedir para ${abertos.map(diaMes).join(' ou ')}.` : 'Esgotado para 31/12 e 01/01.';
+    return { ok: false, motivo: `${agora} ${tabua.volta_texto}` };
+  }
   const { min, max } = limitesDaData(tabua, hoje);
   const livre = primeiroDiaLivre(tabua, hoje);
   const proximo = livre ? ` O primeiro dia livre é ${diaMes(livre)}.` : '';
@@ -59,6 +76,7 @@ export function conferirDia(tabua, iso, hoje = horaDeMaringa()) {
 
 /** As datas de festa que ainda dá para pedir (a próxima de cada uma, dentro dos limites e do prazo), em ordem. */
 export function datasDeFesta(tabua, hoje = horaDeMaringa()) {
+  if (tabua.so_os_dias) return diasAbertos(tabua, hoje).map((iso) => ({ iso, rotulo: tabua.datas_especiais[iso.slice(5)] }));
   const { min, max } = limitesDaData(tabua, hoje);
   return Object.entries(tabua.datas_especiais).map(([md, rotulo]) => {
     let iso = `${hoje.getFullYear()}-${md}`;

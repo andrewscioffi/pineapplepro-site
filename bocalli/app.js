@@ -2,7 +2,8 @@
 // Nada é guardado nem enviado a servidor: o pedido vira uma mensagem pronta no WhatsApp do Bocalli.
 // A data: qualquer dia, com 48 horas de antecedência (15/12, o Andrews: hoje 15 → do dia 17 em diante).
 // 22/12: 3 tamanhos (P, M e G), cada um com o preço, a lista e a vitrine dele; a G abre escolhida, e ?tamanho=p|m abre direto
-import { TABUA } from './dados.js';
+import { TABUA as COMPLETA } from './dados.js';
+import { tabuaDeAgora } from './virada.js';
 import { CONFIG } from './config.js';
 import { ligarMedicao } from './medir.js';
 import { limitesDaData, datasDeFesta, conferirDia, horaDeMaringa } from './datas.js';
@@ -14,12 +15,14 @@ const medicao = ligarMedicao(document, window, CONFIG.pixel_id);
 const mexeu = (passo, detalhe) => { medicao.carrinho(total()); medicao.passo(passo, detalhe, total()); };
 
 const $ = (id) => document.getElementById(id);
+const TABUA = tabuaDeAgora(COMPLETA);  // 30/12: na virada, só a G para 31/12 e 01/01 (virada.js)
+const VIRADA = Boolean(TABUA.so_os_dias);
 const brl = (v) => 'R$ ' + v.toFixed(2).replace('.', ',');
 const mais = (v) => (v > 0 ? '+ ' + brl(v) : 'grátis');
 
 const pedido = new URLSearchParams(location.search).get('tamanho');
 const estado = {
-  tamanho: TABUA.tamanhos.some((t) => t.id === pedido) ? pedido : TABUA.padrao,
+  tamanho: TABUA.tamanhos.some((t) => t.id === pedido && !t.esgotada) ? pedido : TABUA.padrao,
   trocas: {}, adicionais: {}, textos: {}, data: null,  // data: 'AAAA-MM-DD'; textos: o do cartão escrito à mão
 };
 // trocas: { "gouda": {nome, preco} }   adicionais: { indice: quantidade }
@@ -37,7 +40,8 @@ function desenharTamanhos() {
     b.innerHTML = '<strong></strong><span></span><small></small>';
     b.querySelector('strong').textContent = t.letra;
     b.querySelector('span').textContent = t.serve;
-    b.querySelector('small').textContent = brl(t.preco);
+    b.querySelector('small').textContent = t.esgotada ? 'esgotada' : brl(t.preco);
+    b.disabled = Boolean(t.esgotada);
     b.addEventListener('click', () => {
       if (t.id === estado.tamanho) return;
       estado.tamanho = t.id;
@@ -207,6 +211,8 @@ function desenharFestas(agora = horaDeMaringa()) {
   // 21/12 (auditoria): sem festa para pedir (de 30/12 em diante), o título fala só do dia que a pessoa quiser
   const titulo = document.querySelector('h1 small');
   if (!festas.length && titulo) titulo.textContent = 'Para o dia que você quiser';
+  if (VIRADA && titulo) titulo.textContent = festas.length ? 'Últimas tábuas G da virada' : 'Esgotado para 31/12 e 01/01';
+  if (VIRADA && !festas.length) $('nota-data').textContent = `Esgotado para 31/12 e 01/01. ${TABUA.volta_texto}`;
 }
 
 function ligarData() {
@@ -284,6 +290,10 @@ function falta() {
   if (estado.data) {
     const r = conferirDia(TABUA, estado.data.id);
     if (!r.ok) { $('data').dispatchEvent(new Event('change')); return [r.motivo, $('data')]; }
+  }
+  if (!estado.data && VIRADA) {
+    const botao = $('datas-rapidas').querySelector('button');
+    return botao ? ['Escolha o dia da entrega.', botao] : [`Esgotado para 31/12 e 01/01. ${TABUA.volta_texto}`, null];
   }
   if (!estado.data) return ['Escolha a data da entrega (com 48 horas de antecedência).', $('data')];
   const semTexto = TABUA.adicionais.findIndex((a, i) => a.texto && estado.adicionais[i] && !(estado.textos[i] || '').trim());
@@ -382,6 +392,13 @@ desenharTamanhos();
 mostrarTamanho();
 desenharAdicionais();
 ligarData();
+if (VIRADA) {  // sem calendário e sem troca: só os botões de 31/12 e 01/01
+  $('data').closest('label').hidden = true;
+  $('bloco-festas').parentNode.querySelector('.dica').hidden = true;
+  $('grupos').parentNode.querySelector('.dica').hidden = true;
+  $('contador').hidden = true;
+  $('bloco-festas').querySelector('.festas-titulo').textContent = 'Réveillon e Ano-Novo';
+}
 ligarPagamento();
 ligarFotos();
 ligarFimDaPagina();

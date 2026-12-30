@@ -101,6 +101,7 @@ input, select#cidade, textarea {
 .rodape a { color: var(--ouro); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 [hidden] { display: none !important; }
+.tamanhos button:disabled { opacity: .4; cursor: default; }  /* 30/12: tamanho esgotado */
 .resumo #linhas span:last-child { white-space: nowrap; text-align: right; }
 input[type="date"] { min-height: 48px; }
 .nota-data { font-size: 16px; color: var(--vinho); margin: 8px 0 0; min-height: 1em; }
