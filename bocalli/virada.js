@@ -1,7 +1,7 @@
 // A VIRADA 2026/2027 (30/12, o Andrews): só há ingredientes para 4 tábuas G. Até 01/01/2027 às 15h o cardápio vende
 // só a G, só para 31/12 e 01/01, sem trocas e sem extras (só o cartão). Depois volta ao normal sozinho.
 // VENDEU AS 4? Troque o ESGOTADO para true e suba só este arquivo.
-export const ESGOTADO = false;
+export const ESGOTADO = true;
 
 const COMECA = Date.parse('2026-12-30T12:00:00-03:00');
 const VOLTA = Date.parse('2027-01-01T15:00:00-03:00');
